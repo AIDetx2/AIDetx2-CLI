@@ -1,0 +1,17 @@
+{
+  "model_name": "bert-base-uncased",
+  "dropout": 0.3,
+  "max_length": 512,
+  "truncation_strategy": "head+tail",
+  "head_tokens": 256,
+  "tail_tokens": 253,
+  "num_classes": 5,
+  "class_names": [
+    "DeepSeek",
+    "GPT",
+    "LLaMA",
+    "Mistral-7B",
+    "Mistral-Nemo"
+  ],
+  "temp_weight": 1.0
+}

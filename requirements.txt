@@ -1,0 +1,15 @@
+typer
+joblib
+scikit-learn==1.8.0
+pandas
+numpy
+nltk
+wordfreq
+textstat
+zstandard
+xgboost
+torch
+transformers
+docx2txt
+fitz
+transformers

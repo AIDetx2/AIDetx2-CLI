@@ -1,0 +1,38 @@
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aidetx2"
+version = "0.1.0"
+description = "AIDetx2 command-line tool for AI-generated text detection"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+dependencies = [
+    "typer",
+    "rich",
+    "joblib",
+    "scikit-learn==1.8.0",
+    "pandas",
+    "numpy",
+    "nltk",
+    "wordfreq",
+    "textstat",
+    "zstandard",
+    "xgboost",
+    "torch",
+    "transformers",
+    "docx2txt",
+    "fitz",
+    "transformers"
+]
+
+[project.scripts]
+aidetx2 = "aidetx2.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aidetx2", "aidetx2.*"]
+namespaces = false

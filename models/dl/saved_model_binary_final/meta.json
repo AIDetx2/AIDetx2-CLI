@@ -1,0 +1,10 @@
+{
+  "threshold": 0.8183673469387756,
+  "temp_weight": 1.0,
+  "model_name": "bert-base-uncased",
+  "dropout": 0.3,
+  "max_length": 512,
+  "truncation_strategy": "head+tail",
+  "head_tokens": 256,
+  "tail_tokens": 253
+}
