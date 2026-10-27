@@ -49,26 +49,7 @@ CLASSIFIERS_MODEL = {
 # ENTRY POINT
 # ══════════════════════════════════════════════════════════════════════════════
 
-""" def train_model(
-    task:        str,
-    features:    Path,
-    output_dir:  Path,
-    classifiers: list[str],
-    test_size:   float,
-    val_size:    float,
-    cross_validate: bool,
-    save_all:    bool,
-    prefix: str,
-    train_features: Optional[Path] = None,
-    val_features: Optional[Path] = None,
-    test_features: Optional[Path] = None,
-):
-    
-    if task == "binary":
-        train_binary(features, output_dir, classifiers, test_size, val_size, cross_validate, save_all,prefix)
-    elif task == "model":
-        train_model_detection(features, output_dir, classifiers, test_size, val_size, cross_validate, save_all,prefix)
- """
+
 
 def train_model(
     task: str,
@@ -434,6 +415,9 @@ def _train_classifiers(
 
 def train_binary(
     features:    Path,
+    train_features: Optional[Path],
+    val_features: Optional[Path],
+    test_features: Optional[Path],
     output_dir:  Path,
     classifiers: list[str],
     test_size:   float,
@@ -564,7 +548,7 @@ def _train_one(name, X_train, y_train, X_val, y_val, X_test, y_test, target_name
     ) """
 
     # ── First 20 predictions ──────────────────────────────────────────────────
-    _print_predictions(y_test, y_test_pred, target_names)
+    #_print_predictions(y_test, y_test_pred, target_names)
 
     return pipeline, val_f1
 

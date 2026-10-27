@@ -4,22 +4,22 @@ def get_window_config_words(text: str):
     if word_count < 200:
         return word_count, word_count
     elif word_count < 1000:
-        return 100, 50
+        return 400, 200
     elif word_count < 3000:
-        return 150, 75
+        return 500, 250
     else:
-        return 200, 100
+        return 500, 250
 
 
 def get_window_config_chars(text: str):
     char_count = len(text)
 
-    if char_count < 1000:
+    if char_count < 1200:
         return char_count, char_count
-    elif char_count < 5000:
-        return 500, 250
+    elif char_count < 6000:
+        return 2400, 1200
     elif char_count < 15000:
-        return 750, 375
+        return  3000, 1500
     else:
-        return 1000, 500
+        return 3000, 1500
 
