@@ -4,8 +4,6 @@ AIDetx2 CLI is a command-line interface for **AI-generated text detection**, pro
 
 Built with **Python** and **Typer**, the CLI offers an intuitive command structure while supporting multiple machine learning and deep learning detection models.
 
----
-
 ## Features
 
 - 🚀 Simple and intuitive command-line interface
@@ -16,13 +14,39 @@ Built with **Python** and **Typer**, the CLI offers an intuitive command structu
 - ⚡ Fast local inference
 - 🔧 Easy to extend with additional models and commands
 
----
 
+## Workflow
+
+AIDetx2 CLI provides three main workflows: text detection, model inspection, and model training.
+
+![CLI Workflow](media/cli_workflow_up.png)
+
+
+## Project Structure
+
+A simplified view of the project structure is shown below.
+
+```text
+AIDetx2-CLI/
+├── pyproject.toml
+├── requirements.txt
+├── README.md
+├── media/
+└── aidetx2/
+    ├── commands/
+    ├── features/
+    ├── model/
+    ├── sliding_window/
+    └── utils/
+        
+```
+
+---
 ## Installation
 
 ### Requirements
 
-- Python 3.10 or later
+- Python 3.11 or later
 - pip
 
 ### Clone the repository
@@ -56,6 +80,14 @@ source .venv/bin/activate
 
 ```bash
 pip install -r requirements.txt
+
+```
+
+### Install AIDetx2
+
+```bash
+pip install -e .
+
 ```
 
 ## Quick Start
@@ -142,6 +174,10 @@ aidetx2 detect [OPTIONS] FILE
 | `--size` | Sliding window size | Auto |
 | `--stride` | Sliding window stride | Auto |
 | `--features` | Display extracted features for each window | Disabled |
+| `--model` | Path to a custom model in .joblib format | Not specified |
+| `--feature-order` | Path to feature order .json file matching the custmo model | Not specified |
+| `--folder` | Path to a folder with multiple files to process | Not specified |
+| `--output` | Path to a folder where the results will be stored | Not specified |
 
 
 #### Examples
@@ -185,10 +221,23 @@ For each supported task and methodology, the command provides:
 
 This command allows users to quickly determine which models are currently implemented and which features are planned for future releases.
 
-Example:
+#### Main Options
+
+| Option | Description | Default |
+|---------|-------------|---------|
+| `--ml` | Shows the information about the Machine Learning models | All information |
+| `--dl` | Shows the information about the Deep Learning models | All information |
+| `--features` | Show extracted features and descriptions(Only for ML) | Not activated |
+
+Examples:
 
 ```bash
 aidetx2 models
+```
+
+
+```bash
+aidetx2 models --ml --features
 ```
 
 ---
@@ -293,4 +342,25 @@ aidetx2 train \
 
 ## Results
 
--put images showing how results are showed and explaining it
+### Detect
+
+![CLI Detect Command Output](media/cli_detect_update.png)
+
+### List Models
+
+![CLI List Models Command Output](media/final.png)
+
+### Train
+
+![CLI Train Command Output](media/merged-image-2026-10-27T17-49-13%20(1).png)
+
+## Limitations and Notes
+
+- Predictions depend on the selected model, input text, and configuration.
+- LLM attribution is limited to the model classes supported by the selected classifier.
+- Block-level predictions may vary with the chosen window size and stride.
+- Detection predictions should not be interpreted as definitive proof of a text's authorship.
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later). See the [LICENSE](LICENSE) file for details.

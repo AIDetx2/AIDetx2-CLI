@@ -13,20 +13,20 @@ license = "MIT"
 dependencies = [
     "typer",
     "rich",
-    "joblib",
-    "scikit-learn==1.8.0",
-    "pandas",
     "numpy",
-    "nltk",
-    "wordfreq",
-    "textstat",
-    "zstandard",
+    "pandas",
+    "scikit-learn==1.8.0",
     "xgboost",
-    "torch",
-    "transformers",
+    "joblib",
+    "textstat",
+    "wordfreq",
+    "nltk",
+    "PyMuPDF",
+    "python-docx",
     "docx2txt",
-    "fitz",
-    "transformers"
+    "transformers",
+    "torch",
+    "zstandard",
 ]
 
 [project.scripts]

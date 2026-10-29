@@ -8,25 +8,16 @@ class FeatureExtractor:
     def __init__(self, reference_models=None):
         self.feat = Features()
         
-        # Inject pre-built PPM reference models if provided
         self.reference_models = reference_models or {}
         
-        # Reference embeddings for semantic similarity (set after init)
         self.ai_reference_embeddings   = None
         self.human_reference_embeddings = None
 
     def extract(self, text: str) -> dict:
-        """Extract all features from a single text. Returns a flat dict."""
-        
-        # Pre-compute shared objects once (avoid recomputing per feature)
         words       = word_tokenize(text.lower())
-        #print("Words:",words)
         word_count  = len(words)
         text_length = len(text)
         char_counter = Counter(text)
-
-        #print(f"token count: {len(words)}") 
-        #print(words[:20])
 
         features = {}
 
@@ -84,24 +75,13 @@ class FeatureExtractor:
         features["bigram_repetition_rate"] = self.feat.bigram_repetition_rate(words)
         features["burstiness"]            = self.feat.burstiness(words)
 
-        # ── Syntactic ─────────────────────────────────────────────────────
-        #pos = self.feat.pos_distribution(text)
-        #for tag, val in pos.items():
-        #    features[f"pos_{tag}"] = val
-
-        # ── AI-specific markers ───────────────────────────────────────────
-        #features["hedge_word_ratio"]        = self.feat.hedge_word_ratio(words)
-        #features["transition_phrase_density"] = self.feat.transition_phrase_density(text)
-
         # ── Readability ───────────────────────────────────────────────────
         readability = self.feat.readability_scores(text)
         features.update(readability)
 
-
         return features
 
     def extract_dataframe(self, texts: list, labels: list = None) -> pd.DataFrame:
-        """Extract features for a list of texts. Returns a DataFrame."""
         rows = []
         for i, text in enumerate(texts):
             if i % 50 == 0:

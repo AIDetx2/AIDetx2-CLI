@@ -7,36 +7,18 @@ import fitz  # PyMuPDF
 import docx2txt
 
 
-# -----------------------------
-# General cleaning
-# -----------------------------
-
 def clean_text(text: str) -> str:
-    """
-    Normalize extracted text.
-    """
-
     text = text.replace("\r\n", "\n")
     text = text.replace("\r", "\n")
 
-    # Fix excessive spaces
     text = re.sub(r"[ \t]+", " ", text)
 
-    # Fix excessive blank lines
     text = re.sub(r"\n{3,}", "\n\n", text)
 
     return text.strip()
 
 
-# -----------------------------
-# Remove references
-# -----------------------------
-
 def remove_references(text: str) -> str:
-    """
-    Remove bibliography/reference sections.
-    """
-
     patterns = [
         r"\nreferences\s*\n",
         r"\nbibliography\s*\n",
@@ -57,11 +39,6 @@ def remove_references(text: str) -> str:
     return text
 
 def remove_front_matter(text: str) -> str:
-    """
-    Remove title, authors, affiliations, and metadata
-    before the actual document starts.
-    """
-
     patterns = [
         r"\nabstract\s*\n",
         r"\nintroduction\s*\n",
@@ -82,27 +59,19 @@ def remove_front_matter(text: str) -> str:
 
     return text
 
-# -----------------------------
-# Remove page numbers
-# -----------------------------
 
 def is_page_number(line: str) -> bool:
 
     patterns = [
-        r"^\d+$",                  # 10
-        r"^page\s+\d+$",           # Page 10
-        r"^\d+\s*/\s*\d+$",        # 10/200
+        r"^\d+$",                 
+        r"^page\s+\d+$",          
+        r"^\d+\s*/\s*\d+$", 
     ]
 
     return any(
         re.match(p, line, re.IGNORECASE)
         for p in patterns
     )
-
-
-# -----------------------------
-# PDF extraction
-# -----------------------------
 
 def extract_pdf(
     path: Path,
@@ -121,7 +90,6 @@ def extract_pdf(
             "blocks"
         )
 
-        # Reading order
         blocks.sort(
             key=lambda b: (
                 b[1],
@@ -143,11 +111,9 @@ def extract_pdf(
 
             if remove_headers_footers:
 
-                # top 5%
                 if y0 < height * 0.05:
                     continue
 
-                # bottom 5%
                 if y1 > height * 0.95:
                     continue
 
@@ -174,11 +140,6 @@ def extract_pdf(
 
     return clean_text(text)
 
-
-# -----------------------------
-# DOCX extraction
-# -----------------------------
-
 def extract_docx(path: Path) -> str:
 
     text = docx2txt.process(
@@ -186,11 +147,6 @@ def extract_docx(path: Path) -> str:
     )
 
     return clean_text(text)
-
-
-# -----------------------------
-# TXT extraction
-# -----------------------------
 
 def extract_txt(path: Path) -> str:
 
@@ -200,11 +156,6 @@ def extract_txt(path: Path) -> str:
     )
 
     return clean_text(text)
-
-
-# -----------------------------
-# Main loader
-# -----------------------------
 
 def load_text(
     path: Path,

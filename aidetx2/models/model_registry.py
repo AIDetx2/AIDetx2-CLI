@@ -15,7 +15,6 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
  
-# ── Silence HuggingFace loading noise ────────────────────────────────────────
 hf_logging.set_verbosity_error()
 warnings.filterwarnings("ignore", message=".*Token indices sequence length.*")
 
@@ -30,16 +29,8 @@ DEFAULT_MODEL_LABEL_MAP = {
     3: "mistral7b",
     4: "mistral_nemo",
 }
-
-#══════════════════════════════════════════════════════════════════════════════
-# MODEL DEFINITIONS  (must match training scripts exactly)
-# ══════════════════════════════════════════════════════════════════════════════
  
 class TemperatureScaler(nn.Module):
-    """
-    Temperature scaling used during BERT inference.
-    calibrated_logits = logits / temperature
-    """
     def __init__(self, temperature: float = 1.0):
         super().__init__()
         temperature = max(float(temperature), 1e-3)
@@ -52,11 +43,6 @@ class TemperatureScaler(nn.Module):
  
  
 class BinaryClassifier(nn.Module):
-    """
-    Binary BERT classifier (Human vs AI).
-    BERT → CLS(768) → Dropout(0.3) → Linear(768,256) → ReLU
-         → Dropout(0.1) → Linear(256,1) → raw logit
-    """
     def __init__(self, model_name: str = "bert-base-uncased", dropout: float = 0.3):
         super().__init__()
         self.bert     = BertModel.from_pretrained(model_name)
@@ -77,10 +63,6 @@ class BinaryClassifier(nn.Module):
  
  
 class MulticlassClassifier(nn.Module):
-    """
-    Multiclass BERT classifier (AI source attribution).
-    Same architecture as BinaryClassifier but final layer outputs num_classes logits.
-    """
     def __init__(self, model_name: str = "bert-base-uncased",
                  num_classes: int = 5, dropout: float = 0.3):
         super().__init__()
@@ -98,19 +80,9 @@ class MulticlassClassifier(nn.Module):
         x   = self.fc1(x)
         x   = self.relu(x)
         x   = self.dropout2(x)
-        return self.fc2(x)  # raw logits [batch, num_classes]
- 
- 
-# ══════════════════════════════════════════════════════════════════════════════
-# HEAD+TAIL TOKENIZATION  (must match training scripts exactly)
-# ══════════════════════════════════════════════════════════════════════════════
+        return self.fc2(x)
  
 def _tokenize_head_tail(text: str, tokenizer, max_length: int, head_tokens: int) -> dict:
-    """
-    Apply head+tail truncation for inference on a single text.
-    Structure: [CLS] <first head_tokens> [SEP] <last tail_tokens> [SEP]
-    Falls back to standard truncation for short documents.
-    """
     tail_tokens = max_length - 3 - head_tokens
  
     with warnings.catch_warnings():
@@ -145,25 +117,20 @@ class ModelRegistry:
 
     def __init__(self,model_path: Path = None, feature_order_path: Path = None):
 
-        #DL
         #self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.device = torch.device("cpu")
         logger.info(f"ModelRegistry initialised — device: {self.device}")
 
-        # DL binary (Human vs AI)
         self._binary_model     = None
         self._binary_scaler    = None
         self._binary_tokenizer = None
         self._binary_meta      = None
  
-        # DL multiclass (AI source attribution)
         self._multi_model     = None
         self._multi_scaler    = None
         self._multi_tokenizer = None
         self._multi_meta      = None
  
-
-        #ML
         self.models = {}
         self.ml_dir = BASE_DIR / "models" / "ml"
         self.dl_dir = BASE_DIR / "models" / "dl"
@@ -173,14 +140,12 @@ class ModelRegistry:
         self.custom_model_path         = model_path
         self.custom_feature_order_path = feature_order_path
 
-        #BINARY MODEL
         reference_models_path = self.ml_dir / "binary"/ "reference_models_binary_final.joblib"
         reference_models = joblib.load(reference_models_path)
         #print("human_bytes size", len(reference_models["human_bytes"]))
         #print("ai_bytes size", len(reference_models["ai_bytes"]))
         self.feature_extractor = FeatureExtractor(reference_models=reference_models)
 
-        #AI MODEL DETECTION
         reference_models_ai_path = self.ml_dir / "multiclass" /"reference_models_ai.joblib"
         reference_models_ai = joblib.load(reference_models_path)
         self.feature_extractor_model = FeatureExtractor(reference_models=reference_models)
@@ -194,26 +159,13 @@ class ModelRegistry:
             reference_models_ai = joblib.load(reference_models_ai_path)
             self.feature_extractor_model = FeatureExtractor(reference_models=reference_models_ai)
         else:
-            self.feature_extractor_model = self.feature_extractor  # fallback
+            self.feature_extractor_model = self.feature_extractor
 
     def load_all(self):
-        """Load every model. Call once at application startup."""
         self.load_ml("binary")
         self.load_ml("model")
         self.load_dl_binary()
         self.load_dl_multiclass()
-
-    """ def _extract_model(self, text: str) -> pd.DataFrame:
-        features = self.feature_extractor_model.extract(text)
-        df = pd.DataFrame([features])
-        if self.model_feature_order is not None:
-            #print(self.model_feature_order)
-            missing = set(self.model_feature_order) - set(df.columns)
-            if missing:
-                raise ValueError(f"Missing features for model detection: {missing}")
-            df = df[self.model_feature_order]
-        return df, features """
-        #return df[self.model_feature_order], features
 
     def _extract_model(self, text: str) -> pd.DataFrame:
         features = self.feature_extractor_model.extract(text)
@@ -224,46 +176,10 @@ class ModelRegistry:
                 for feature in self.model_feature_order
                 if feature not in df.columns
             ]
-            #missing = set(self.model_feature_order) - set(df.columns)
-            #print(self.model_feature_order)
-            #missing = set(self.model_feature_order) - set(df.columns)
             if missing:
                 raise ValueError(f"Missing features for model detection: {missing}")
             df = df[self.model_feature_order]
         return df, features
-
-    # ── Loaders ───────────────────────────────────────────────────────────────
-
-    """ def load_ml(self, name):
-        if name in self.models:
-            return
-
-        if self.custom_model_path is not None:
-            self.models[name] = joblib.load(self.custom_model_path)
-            with open(self.custom_feature_order_path) as f:
-                feature_order = json.load(f)
-            if name == "binary":
-                self.binary_feature_order = feature_order
-            elif name == "model":
-                self.model_feature_order = feature_order
-            return
-
-        if name == "binary":
-            self.models[name] = joblib.load(self.ml_dir / "binary" /"model_XGB.joblib")
-            order_path = self.ml_dir / "binary" / "feature_order.json"
-            if order_path.exists():
-                with open(order_path) as f:
-                    self.binary_feature_order = json.load(f)
-        elif name == "model":
-            self.models[name] = joblib.load(self.ml_dir / "multiclass" /"model_MLP.joblib")
-            order_path = self.ml_dir / "multiclass" /"feature_order.json"
-            if order_path.exists():
-                with open(order_path) as f:
-                    self.model_feature_order = json.load(f)
-
-        else:
-            raise ValueError(f"Unknown model '{name}'") """
-
     
     def load_ml(self, name: str) -> None:
         if name in self.models:
@@ -307,15 +223,8 @@ class ModelRegistry:
             if order_path.exists():
                 with open(order_path, "r", encoding="utf-8") as f:
                     self.model_feature_order = json.load(f)
-
-
-    # ── DL loaders ─────────────────────────────────────────────────────────────
  
     def load_dl_binary(self, path: str | None = None):
-        """
-        Load the binary BERT classifier (Human vs AI).
-        path: override DL_BINARY_DIR if the saved_model is elsewhere.
-        """
         dl_binary_dir = self.dl_dir / "saved_model_binary_final"
         saved_dir = path or dl_binary_dir
         if not os.path.isdir(saved_dir):
@@ -352,10 +261,6 @@ class ModelRegistry:
         )
  
     def load_dl_multiclass(self, path: str | None = None):
-        """
-        Load the multiclass BERT classifier (AI source attribution).
-        path: override DL_MULTICLASS_DIR if the saved_model is elsewhere.
-        """
         dl_multiclass_dir = self.dl_dir / "saved_model_multiclass" / "saved_model"
         saved_dir = path or dl_multiclass_dir
         if not os.path.isdir(saved_dir):
@@ -392,25 +297,6 @@ class ModelRegistry:
             f"classes={meta['class_names']}  "
             f"truncation={meta['truncation_strategy']}"
         )
-
-    # ── Feature extraction ────────────────────────────────────────────────────
-
-    """ def _extract(self, text: str) -> pd.DataFrame:
-        features = self.feature_extractor.extract(text)
-        return pd.DataFrame([features])
-    """
-
-    """ def _extract(self, text: str) -> pd.DataFrame:
-        features = self.feature_extractor.extract(text)
-        df = pd.DataFrame([features])
-
-        if self.binary_feature_order is not None:  # ← None for defaults → skipped
-            missing = set(self.binary_feature_order) - set(df.columns)
-            if missing:
-                raise ValueError(f"Missing features for binary model: {missing}")
-            df = df[self.binary_feature_order]
-
-        return df, features """
     
     def _extract(self, text):
         features = self.feature_extractor.extract(text)
@@ -432,18 +318,6 @@ class ModelRegistry:
             df = df[self.binary_feature_order]
 
         return df, features
-
-        
-        """ # Print features for comparison with TypeScript
-        print("\n=== FEATURES ===")
-        for col in df.columns:
-            print(f"{col}: {df[col].values[0]}")
-        print(f"Total features: {len(df.columns)}")
-        print("================\n")
-        
-        return df,features """
-
-    # ── Confidence helpers ────────────────────────────────────────────────────
 
     def _confidence_binary(self, model, X: pd.DataFrame) -> float:
         clf = model.named_steps["clf"]
@@ -470,21 +344,17 @@ class ModelRegistry:
         clf = model.named_steps["clf"]
         if hasattr(clf, "predict_proba"):
             proba = model.predict_proba(X)[0]
-            return float(proba[0]), float(proba[1])  # (prob_human, prob_ai)
+            return float(proba[0]), float(proba[1])
         elif hasattr(clf, "decision_function"):
             score = model.decision_function(X)[0]
             prob_ai = float(1 / (1 + np.exp(-score)))
             return 1 - prob_ai, prob_ai
         return 0.0, 0.0
 
-    # ── Core predictors ───────────────────────────────────────────────────────
-
     def predict_binary(self, text: str) -> dict:
         self.load_ml("binary")
 
         model = self.models["binary"]
-
-        #print("Classes:", model.classes_)
 
         X,features = self._extract(text)
 
@@ -493,8 +363,6 @@ class ModelRegistry:
         label = BINARY_LABEL_MAP.get(pred, "Unknown")
 
         prob_human, prob_ai = self._proba_binary(model, X)
-        #print(f"Prediction: {pred} ({label})")
-        #print(f"P(Human): {prob_human:.4f}  P(AI): {prob_ai:.4f}")
 
         confidence = self._confidence_binary(model, X)
 
@@ -508,10 +376,8 @@ class ModelRegistry:
         }
 
     def predict_model(self, text: str) -> dict:
-        """Returns which AI model generated the text + confidence."""
         self.load_ml("model")
         model = self.models["model"]
-        #X = self._extract(text)
         X,features = self._extract_model(text)
 
         pred       = model.predict(X)[0]
@@ -521,10 +387,7 @@ class ModelRegistry:
         return {"label": label, "probability": confidence, "model_detected":label,"model_probability":confidence, "prob_ai":0, "prob_human":0,"features":features}
 
     def predict_binary_then_model(self, text: str) -> dict:
-        """First checks Human/AI; if AI, identifies the source model."""
         binary_result = self.predict_binary(text)
-        #print("Binary Results",binary_result)
-
         if binary_result["label"] == "Human":
             return {
                 "label":            "Human",
@@ -546,14 +409,6 @@ class ModelRegistry:
         }
 
     def predict_dl_binary(self, text: str) -> dict:
-        """
-        Run the BERT binary classifier (Human vs AI) with head+tail tokenization.
-        Returns: {
-            "label":       0 | 1,
-            "probability": float,
-            "prediction":  "Human" | "AI"
-        }
-        """
         if self._binary_model is None:
             raise RuntimeError(
                 "DL binary model not loaded. Call load_dl_binary() first."
@@ -586,15 +441,6 @@ class ModelRegistry:
         }
  
     def predict_dl_multiclass(self, text: str) -> dict:
-        """
-        Run the BERT multiclass classifier (AI source attribution) with head+tail.
-        Returns: {
-            "label":       int,
-            "prediction":  str  (e.g. "DeepSeek"),
-            "probability": float,
-            "all_probs":   {class_name: float, ...}
-        }
-        """
         if self._multi_model is None:
             raise RuntimeError(
                 "DL multiclass model not loaded. Call load_dl_multiclass() first."
@@ -635,9 +481,7 @@ class ModelRegistry:
         
 
     def predict_binary_then_model_dl(self, text: str) -> dict:
-        """First checks Human/AI; if AI, identifies the source model."""
         binary_result = self.predict_dl_binary(text)
-        #print("Binary Results",binary_result)
 
         if binary_result["label"] == "Human":
             return {
@@ -658,9 +502,6 @@ class ModelRegistry:
             "model_probability": model_result["model_probability"],
             "features":binary_result["features"]
         }
-        
-
-    # ── Unified entry point ───────────────────────────────────────────────────
 
     def predict(self, task: str, method: str, text: str) -> dict:
         if method == "ml":
@@ -685,9 +526,6 @@ class ModelRegistry:
             
         else:
             raise ValueError(f"Unknown method: '{method}'.")
-
-
-    # ── Status ─────────────────────────────────────────────────────────────────
  
     def status(self) -> dict:
         return {
@@ -703,8 +541,6 @@ class ModelRegistry:
                 self._multi_meta["class_names"] if self._multi_meta else None
             ),
         }
- 
-    # ── Helpers ────────────────────────────────────────────────────────────────
  
     @staticmethod
     def _load_meta(saved_dir: str) -> dict:

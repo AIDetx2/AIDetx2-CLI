@@ -168,7 +168,6 @@ def list_models(
     if features:
         list_features()
         return
-    # If neither flag is set, show both (default behavior)
     show_ml = ml or not (ml or dl)
     show_dl = dl or not (ml or dl)
 

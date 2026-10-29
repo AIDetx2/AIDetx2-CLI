@@ -31,37 +31,27 @@ class Detector:
             elif task == "binary/model":
                 self.registry.load_dl_binary()
                 self.registry.load_dl_multiclass()
-        #self.registry = registry
 
 
     def detect(self, text: str, task="binary", method="ml", window="full", block_size=None, stride=None):
 
         if window == "words":
-
-            #print("Before Window Size" , block_size, "Stride", stride)
             if block_size is None and stride is None:
                 block_size, stride = get_window_config_words(text)
             elif block_size is None:
                 block_size, _ = get_window_config_words(text)
             elif stride is None:
                 _, stride = get_window_config_words(text)
-            
-
-            #print("After ahdhhaha Window Size" , block_size, "Stride", stride)
-
 
             splitter = OverlappingWindow(block_size, stride)
 
             blocks = splitter.split_text(text)
 
             results = []
-            #for block in blocks:
-                #print("Block",block,"\n")
 
             for block in blocks:
 
                 prediction = self.registry.predict(task, method, block["text"])
-                #print("Prediction", prediction)
 
                 results.append(
                     {
@@ -93,8 +83,6 @@ class Detector:
             blocks = char_window.split_text(text)
 
             results = []
-            #for block in blocks:
-                #print("Block",block,"\n")
 
             for block in blocks:
 
@@ -125,7 +113,6 @@ class Detector:
         avg_prob_ai    = sum(r["prob_ai"]    for r in results) / len(results)
         avg_prob_human = sum(r["prob_human"] for r in results) / len(results)
 
-        # Model detection aggregation
         model_labels = [r["model_detected"] for r in results if r.get("model_detected")]
         if model_labels:
             most_common_model = Counter(model_labels).most_common(1)[0][0]

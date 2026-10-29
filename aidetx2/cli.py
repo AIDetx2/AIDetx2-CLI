@@ -1,5 +1,9 @@
-import typer
+# AIDetx2 - CLI for AI-generated text detection.
+# Copyright (C) 2026 Diogo Silva
+# Licensed under the GNU GPL-3.0-or-later.
+# See the LICENSE file for details.
 
+import typer
 from aidetx2.commands.detect import detect
 from aidetx2.commands.list_models import list_models
 from aidetx2.commands.train import train
@@ -11,16 +15,6 @@ app = typer.Typer(
     help="AIDext AI-generated text detection toolkit",
     no_args_is_help=True,
 )
-
-""" @app.callback()
-def main(ctx: typer.Context):
-    Initialize AIDetx2.
-
-    registry = ModelRegistry()
-    registry.load_all()
-
-    ctx.obj = registry """
-
 
 app.command(
     name="detect"

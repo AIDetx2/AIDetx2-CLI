@@ -81,10 +81,6 @@ def _render_detection_result(
     batch output files.
     """
 
-    # ── Overall result ────────────────────────────────────────────────────────
-
-    label = result["label"]
-
     label = result["label"]
 
     if task in (Task.binary, Task.binarymodel):
@@ -143,7 +139,6 @@ def _render_detection_result(
         )
     )
 
-    # ── Window configuration ─────────────────────────────────────────────────
 
     if "blocks" in result and result["blocks"]:
 
@@ -162,7 +157,6 @@ def _render_detection_result(
             )
         )
 
-    # ── Blocks table ─────────────────────────────────────────────────────────
 
     if "blocks" in result and result["blocks"]:
 
@@ -215,7 +209,6 @@ def _render_detection_result(
                 justify="right",
             )
 
-        # Add model columns only when relevant
         show_model_col = task in (
             Task.model,
             Task.binarymodel,
@@ -255,20 +248,16 @@ def _render_detection_result(
 
 
             if task == Task.model:
-                # Model attribution assumes AI-generated text.
                 blabel_str = "AI"
                 color = "red"
                 confidence = block.get("model_probability") or 0.0
                 bar_color = "magenta"
 
             else:
-                # Apply three-way classification to binary and hybrid tasks.
                 blabel_str, color = _get_detection_label(prob_ai)
 
-                # Length represents confidence in the binary prediction.
                 confidence = max(prob_ai, prob_human)
 
-                # Colour matches the displayed classification.
                 bar_color = color
 
             filled = max(0, min(20, int(confidence * 20)))
@@ -318,8 +307,6 @@ def _render_detection_result(
 
         output_console.print(table)
 
-    # ── Features tables ──────────────────────────────────────────────────────
-
     if (
         show_features
         and "blocks" in result
@@ -344,9 +331,6 @@ def _validate_custom_model_options(
     model_path: Optional[Path],
     feature_order_path: Optional[Path],
 ):
-    """
-    Validate --model and --feature-order arguments.
-    """
 
     if (
         model_path is not None
@@ -400,10 +384,6 @@ def _process_file(
     show_features: bool,
     output_console: Console,
 ):
-    """
-    Process one file using the same detection logic as
-    the normal single-file command.
-    """
 
     text = load_text(file)
 
@@ -418,7 +398,6 @@ def _process_file(
         stride=stride,
     )
 
-    # Print the filename at the beginning of the report.
     output_console.print(
         Panel(
             f"[bold]{file.name}[/]\n"
@@ -440,12 +419,6 @@ def _process_file(
 
 
 def _get_supported_files(folder: Path):
-    """
-    Return files that can be processed by load_text().
-
-    Adjust the extensions here if your load_text() supports
-    additional formats.
-    """
 
     supported_extensions = {
         ".txt",
@@ -475,12 +448,6 @@ def _process_folder(
     show_features: bool,
     output_dir: Path,
 ):
-    """
-    Process all supported files in a folder.
-
-    Each input file receives its own .txt report containing
-    the same information normally printed by the CLI.
-    """
 
     files = _get_supported_files(folder)
 
@@ -491,7 +458,6 @@ def _process_folder(
         )
         return
 
-    # Create output directory.
     output_dir.mkdir(
         parents=True,
         exist_ok=True,
@@ -520,13 +486,6 @@ def _process_folder(
             f"Processing [bold]{file.name}[/]..."
         )
 
-        # Keep the original extension and append .txt.
-        #
-        # Example:
-        #   paper.pdf -> paper.pdf.txt
-        #
-        # This avoids collisions between files with
-        # the same stem but different extensions.
         output_file = output_dir / f"{file.name}.txt"
 
         try:
@@ -656,21 +615,6 @@ def detect(
         help="Directory where batch result files are saved",
     ),
 ):
-    """
-    Detect AI-generated text in a single file or process
-    all supported files in a folder.
-
-    Single file:
-        aidetx2 detect document.txt
-
-    Batch:
-        aidetx2 detect --folder ./documents
-
-    Batch with custom output directory:
-        aidetx2 detect --folder ./documents --output ./results
-    """
-
-    # ── Validate input mode ───────────────────────────────────────────────────
 
     if file is None and folder is None:
         console.print(
@@ -685,8 +629,6 @@ def detect(
             "--folder, not both.[/]"
         )
         raise typer.Exit(1)
-
-    # ── Validate custom model arguments ───────────────────────────────────────
 
     _validate_custom_model_options(
         model_path=model_path,
@@ -711,8 +653,6 @@ def detect(
             raise typer.Exit(1)
 
 
-
-    # Validate feature extraction options
     if show_features and method != Method.machinelearnig:
         console.print(
             "[red]The --features option is only "
@@ -720,10 +660,6 @@ def detect(
         )
         raise typer.Exit(1)
 
-    # ── Create detector ONCE ──────────────────────────────────────────────────
-    #
-    # This is especially important for DL models.
-    # BERT should be loaded once and reused for all files.
 
     detector = Detector(
         method=method.value,
@@ -731,8 +667,6 @@ def detect(
         model_path=model_path,
         feature_order_path=feature_order_path,
     )
-
-    # ── Single-file mode ──────────────────────────────────────────────────────
 
     if file is not None:
 
@@ -749,8 +683,6 @@ def detect(
         )
 
         return
-
-    # ── Batch mode ────────────────────────────────────────────────────────────
 
     _process_folder(
         folder=folder,

@@ -44,13 +44,6 @@ CLASSIFIERS_MODEL = {
     "MLP": lambda: MLPClassifier(hidden_layer_sizes=(128, 64), max_iter=300, random_state=42),
 }
 
-
-# ══════════════════════════════════════════════════════════════════════════════
-# ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
-
-
-
 def train_model(
     task: str,
     features: Optional[Path],
@@ -65,7 +58,6 @@ def train_model(
     val_features: Optional[Path] = None,
     test_features: Optional[Path] = None,
 ):
-    """Entry point: validate arguments and dispatch to the correct trainer."""
     if task not in ("binary", "model"):
         raise ValueError(f"Unsupported task: {task}")
 
@@ -110,8 +102,6 @@ def _load_training_data(
     test_size: float,
     val_size: float,
 ):
-    """Load a single CSV and split it, or load pre-split CSV files."""
-
     def load_csv(path: Path):
         if not path.exists():
             raise FileNotFoundError(f"Feature file not found: {path}")
@@ -121,7 +111,6 @@ def _load_training_data(
         if "label" not in df.columns:
             raise ValueError(f"Missing 'label' column in {path}")
 
-        # doc_id is used for grouping, never as a model feature.
         feature_columns = [
             col for col in df.columns
             if col not in {"label", "doc_id"}
@@ -135,9 +124,6 @@ def _load_training_data(
 
         return X, y, feature_columns, df
 
-    # ---------------------------------------------------------
-    # Pre-split mode
-    # ---------------------------------------------------------
     if all(p is not None for p in (
         train_features, val_features, test_features
     )):
@@ -160,8 +146,7 @@ def _load_training_data(
             raise ValueError(
                 "Test data contains classes absent from training."
             )
-
-        # Ensure numeric matrices and feature order are consistent.
+        
         X_val = X_val[columns]
         X_test = X_test[columns]
 
@@ -182,9 +167,6 @@ def _load_training_data(
             columns,
         )
 
-    # ---------------------------------------------------------
-    # Single CSV mode
-    # ---------------------------------------------------------
     if features is None:
         raise ValueError(
             "Provide --features or all three pre-split CSV files."
@@ -200,8 +182,6 @@ def _load_training_data(
     groups = df["doc_id"] if "doc_id" in df.columns else None
 
     if groups is not None:
-        # Split by document so blocks from the same document cannot leak
-        # across train, validation and test sets.
         if groups.isna().any():
             raise ValueError("doc_id contains missing values.")
 
@@ -239,7 +219,6 @@ def _load_training_data(
         val_idx = temp_idx[val_rel_idx]
         test_idx = temp_idx[test_rel_idx]
 
-        # Check that all classes occur in every split.
         expected_classes = set(y.unique())
         for name, indices in (
             ("train", train_idx),
@@ -258,7 +237,6 @@ def _load_training_data(
         X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]
 
     else:
-        # Standard stratified split when document IDs are unavailable.
         X_train, X_temp, y_train, y_temp = train_test_split(
             X, y,
             test_size=test_size + val_size,
@@ -309,8 +287,6 @@ def _encode_targets(task, y_train, y_val, y_test, output_dir):
     y_train = encode(y_train)
     y_val = encode(y_val)
     y_test = encode(y_test)
-
-    # Keep your existing label_map.json saving logic here.
 
     return y_train, y_val, y_test, target_names
 
@@ -379,7 +355,6 @@ def _train_classifiers(
 
             console.print(f"[dim]Saved:[/] {model_path}")
 
-        # Choose using validation macro-F1, never test macro-F1.
         if val_f1 > best_f1:
             best_f1 = val_f1
             best_name = name
@@ -409,9 +384,6 @@ def _train_classifiers(
             expand=False,
         )
     )
-# ══════════════════════════════════════════════════════════════════════════════
-# BINARY
-# ══════════════════════════════════════════════════════════════════════════════
 
 def train_binary(
     features:    Path,
@@ -428,7 +400,6 @@ def train_binary(
 ):
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # ── Load ──────────────────────────────────────────────────────────────────
     console.print(Panel(f"[cyan]Features:[/] {features}\n[cyan]Output:[/]   {output_dir}", title="[bold]Binary Training[/]", expand=False))
 
     df = pd.read_csv(features)
@@ -437,7 +408,6 @@ def train_binary(
 
     _print_distribution(y, label_map={0: "Human", 1: "AI"})
 
-    # ── Split ─────────────────────────────────────────────────────────────────
     X_train, X_temp, y_train, y_temp = train_test_split(
         X, y, test_size=(test_size + val_size), stratify=y, random_state=42
     )
@@ -447,7 +417,6 @@ def train_binary(
 
     _print_splits(len(df), len(X_train), len(X_val), len(X_test))
 
-    # ── Train ─────────────────────────────────────────────────────────────────
     clf_names = list(CLASSIFIERS.keys()) if "ALL" in classifiers else classifiers
     results    = {}
     best_f1, best_name, best_pipeline = 0, None, None
@@ -471,7 +440,6 @@ def train_binary(
         if val_f1 > best_f1:
             best_f1, best_name, best_pipeline = val_f1, name, pipeline
 
-    # ── Save best ─────────────────────────────────────────────────────────────
     best_filename = f"{prefix + '_' if prefix else ''}binary_{best_name}.joblib"
     best_path = output_dir / best_filename
     joblib.dump(best_pipeline, best_path)
@@ -479,11 +447,6 @@ def train_binary(
         f"[bold green]{best_name}[/]  val F1: [green]{best_f1:.4f}[/]\nSaved → [cyan]{best_path}[/]",
         title="[bold]Best Model[/]", expand=False
     ))
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# SHARED TRAINING LOOP
-# ══════════════════════════════════════════════════════════════════════════════
 
 def _train_one(name, X_train, y_train, X_val, y_val, X_test, y_test, target_names, cross_validate, scoring):
 
@@ -501,11 +464,9 @@ def _train_one(name, X_train, y_train, X_val, y_val, X_test, y_test, target_name
         
         pipeline.fit(X_train, y_train)
 
-    # ── Metrics ───────────────────────────────────────────────────────────────
     y_val_pred  = pipeline.predict(X_val)
     y_test_pred = pipeline.predict(X_test)
 
-    #val_f1   = f1_score(y_val,  y_val_pred,  average="macro")
     val_f1 = f1_score(
         y_val, y_val_pred,
         labels=list(range(len(target_names))),
@@ -520,10 +481,8 @@ def _train_one(name, X_train, y_train, X_val, y_val, X_test, y_test, target_name
         zero_division=0,
     )
     val_acc  = accuracy_score(y_val, y_val_pred)
-    #test_f1  = f1_score(y_test, y_test_pred, average="macro")
     test_acc = accuracy_score(y_test, y_test_pred)
 
-    # ── Print metrics table ───────────────────────────────────────────────────
     table = Table(title=f"[bold]{name}[/]", box=box.ROUNDED, header_style="bold cyan", show_lines=True)
     table.add_column("Split", width=8)
     table.add_column("F1",    width=10, justify="right")
@@ -535,7 +494,6 @@ def _train_one(name, X_train, y_train, X_val, y_val, X_test, y_test, target_name
     table.add_row("Test", f"{test_f1:.4f}", f"{test_acc:.4f}")
     console.print(table)
 
-    # ── Classification report ─────────────────────────────────────────────────
     console.print(f"[dim]{classification_report(y_test, y_test_pred, target_names=target_names)}[/]")
     """ console.print(
         f"[dim]{classification_report(
@@ -547,7 +505,7 @@ def _train_one(name, X_train, y_train, X_val, y_val, X_test, y_test, target_name
         )}[/]"
     ) """
 
-    # ── First 20 predictions ──────────────────────────────────────────────────
+    # predictions
     #_print_predictions(y_test, y_test_pred, target_names)
 
     return pipeline, val_f1
@@ -575,7 +533,6 @@ def train_model_detection(
         expand=False,
     ))
 
-    # 1. Load pre-split data or split the single CSV.
     X_train, y_train, X_val, y_val, X_test, y_test, feature_columns = (
         _load_training_data(
             features=features,
@@ -588,7 +545,6 @@ def train_model_detection(
         )
     )
 
-    # 2. Encode generator labels consistently.
     y_train, y_val, y_test, target_names = _encode_targets(
         task="model",
         y_train=y_train,
@@ -597,7 +553,6 @@ def train_model_detection(
         output_dir=output_dir,
     )
 
-    # 3. Train, evaluate and save the attribution classifiers.
     _train_classifiers(
         task="model",
         X_train=X_train,
@@ -615,11 +570,6 @@ def train_model_detection(
         target_names=target_names,
     )
 
-# ══════════════════════════════════════════════════════════════════════════════
-# DISPLAY HELPERS
-# ══════════════════════════════════════════════════════════════════════════════
-
-#change this later
 def _print_distribution(y, label_map=None):
     table = Table(title="Class Distribution", box=box.SIMPLE, header_style="bold cyan")
     table.add_column("Label",   width=14)
@@ -634,7 +584,6 @@ def _print_distribution(y, label_map=None):
             f"{count:,}",
             f"{share:.1%}",
         )
-        #table.add_row(label, str(500000), f"{0.5:.1%}")
     console.print(table)
 
 

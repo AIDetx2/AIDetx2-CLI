@@ -56,8 +56,6 @@ def train(
                 "--task", "-t",
                 help="Task to train for: binary(AI vs HUMAN) or model(Model Detection)",
         ),
-
-        # ── Output ─────────────────────────────────────────────────────────────────
         output_dir: Path = typer.Option(
                 Path("generated_models"),
                 "--output", "-o",
@@ -83,8 +81,6 @@ def train(
                 help="Fraction of data to use for validation set (default: 0.15)",
                 min=0.05, max=0.4,
         ),
-
-        # ── Options ────────────────────────────────────────────────────────────────
         cross_validate: bool = typer.Option(
                 True,
                 "--cv/--no-cv",
@@ -110,8 +106,6 @@ def train(
         valid = ", ".join([c.value for c in Classifier])
         console.print(f"[red]Invalid classifier:[/] {e}\n[dim]Valid options: {valid}[/]")
         raise typer.Exit(1)
-
-    # Expand "all"
     if Classifier.all in classifiers:
         classifiers = [c for c in Classifier if c != Classifier.all]
         
